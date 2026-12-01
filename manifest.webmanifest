@@ -1,0 +1,9 @@
+{
+  "name": "忘れないTodo",
+  "short_name": "忘れないTodo",
+  "start_url": "./wasurenai_todo.html",
+  "display": "standalone",
+  "background_color": "#edf2f8",
+  "theme_color": "#edf2f8",
+  "icons": []
+}
