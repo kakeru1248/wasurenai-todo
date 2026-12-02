@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#edf2f8">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>忘れないTodo</title>
+<style>
+:root{--ink:#172b4d;--muted:#65748b;--blue:#2457a6;--bg:#edf2f8;--card:#fff;--line:#dce4ef;--red:#b42318;--green:#18794e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;font-size:17px}
+main{max-width:620px;margin:auto;padding:18px 15px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:5px 0 18px}
+h1{font-size:27px;margin:0;font-weight:850;letter-spacing:.02em}h2{font-size:21px;margin:0 0 12px}
+.sub{color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:19px;padding:16px;margin:13px 0;box-shadow:0 3px 12px #172b4d0a}
+.monthbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.monthbar strong{font-size:22px}.nav{display:flex;gap:8px}
+button{font:inherit;border:0;border-radius:13px;padding:13px 15px;font-weight:750;cursor:pointer}
+.nav button,.secondary{background:#e8eef7;color:var(--ink)}
+.primary{background:var(--blue);color:white}.success{background:var(--green);color:white}.danger{background:#fff0ee;color:var(--red)}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.dayname{text-align:center;color:var(--muted);font-size:13px;padding:5px 0}
+.day{min-height:49px;background:#f5f7fb;border:1px solid transparent;border-radius:11px;padding:5px 2px;text-align:center;color:var(--ink);font-size:15px;position:relative}
+.day.today{border-color:var(--blue);font-weight:850}.day.selected{background:#dce9ff;border-color:var(--blue)}
+.dot{display:block;color:var(--blue);font-size:12px;line-height:10px}
+label{display:block;font-weight:750;margin:12px 0 6px}
+input{width:100%;font:inherit;padding:13px;border:1px solid #cbd6e5;border-radius:12px;background:white;color:var(--ink)}
+.row{display:flex;gap:9px}.row>*{flex:1;min-width:0}
+.task{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.task:last-child{border-bottom:0}.tasktitle{font-weight:750;font-size:17px;overflow-wrap:anywhere}
+.tag{display:inline-block;border-radius:20px;padding:4px 9px;font-size:12px;font-weight:800;background:#fff0ee;color:var(--red)}
+.empty{color:var(--muted);text-align:center;padding:17px 5px}
+.overlay{position:fixed;inset:0;background:#10213dcc;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+.dialog{background:white;border-radius:23px;padding:23px;width:min(100%,460px);box-shadow:0 15px 55px #0005}
+.dialog h2{font-size:25px;line-height:1.4;margin:12px 0}
+.dialog .due{color:var(--muted);margin-bottom:18px}
+.dialog button{width:100%;margin-top:9px;padding:15px}
+.smallbtn{padding:8px 10px;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:15px}
+.status{padding:10px 12px;border-radius:12px;background:#edf4ff;color:#244b83;font-size:14px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>忘れないTodo</h1><div class="sub">完了するまで、忘れない。</div></div><span aria-hidden="true" style="font-size:30px">✓</span></header>
+<section class="card">
+ <h2>期限のお知らせ</h2>
+ <div class="sub">期限切れタスクがあるときだけ、通知を出します。最初に一度だけ通知を許可してください。</div>
+ <button class="primary" id="enableNotify" style="width:100%;margin-top:12px">通知を許可する</button>
+ <div class="status" id="notifyStatus">通知の設定を確認しています。</div>
+</section>
+<section class="card">
+ <div class="monthbar"><button class="nav secondary" id="prev">‹</button><strong id="monthLabel"></strong><button class="nav secondary" id="next">›</button></div>
+ <div class="calendar" id="calendar"></div>
+ <div class="sub" style="margin-top:10px">日付を選ぶと、その日のタスクを確認できます。</div>
+</section>
+<section class="card">
+ <h2 id="formTitle">タスクを追加</h2>
+ <label for="taskName">タスク名</label><input id="taskName" maxlength="100" placeholder="例：書類を提出する">
+ <div class="row">
+  <div><label for="taskDate">期限の日付</label><input id="taskDate" type="date"></div>
+  <div><label for="taskTime">期限の時刻</label><input id="taskTime" type="time" value="09:00"></div>
+ </div>
+ <button class="primary" id="save" style="width:100%;margin-top:16px">タスクを登録する</button>
+ <button class="secondary" id="cancelEdit" style="width:100%;margin-top:8px;display:none">編集をやめる</button>
+</section>
+<section class="card"><h2 id="listTitle">選択した日のタスク</h2><div id="taskList"></div></section>
+<section class="card"><h2>未完了タスク</h2><div id="pendingList"></div></section>
+<footer>データはこの端末のブラウザ内に保存されます。ブラウザのデータ消去・端末変更で消える場合があります。</footer>
+</main>
+<div class="overlay" id="overlay" role="dialog" aria-modal="true">
+ <div class="dialog">
+  <span class="tag" id="popupTag">未完了のタスク</span>
+  <h2 id="popupName"></h2><div class="due" id="popupDue"></div>
+  <div class="sub">完了する場合は「完了」を押してください。閉じるだけなら、次回アプリを開いたときにも表示します。</div>
+  <button class="success" id="popupDone">✓ 完了にする</button>
+  <button class="secondary" id="popupClose">閉じる（未完了）</button>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const dateAt=(s,t)=>new Date(`${s}T${t||'23:59'}:00`);
+let tasks=JSON.parse(localStorage.getItem('wasurenai_tasks')||'[]');
+let selected=todayISO(), view=new Date(), editing=null, popupQueue=[], popupCurrent=null, swReg=null;
+function saveData(){localStorage.setItem('wasurenai_tasks',JSON.stringify(tasks))}
+function fmt(s,t){return `${s.replaceAll('-','/')} ${t||'23:59'}`}
+function dueOf(x){return dateAt(x.date,x.time)}
+function isDue(x){return !x.done && dueOf(x)<=new Date()}
+function overdueTasks(){return tasks.filter(isDue).sort((a,b)=>dueOf(a)-dueOf(b))}
+function renderCalendar(){
+ const y=view.getFullYear(),m=view.getMonth();$('monthLabel').textContent=`${y}年${m+1}月`;
+ const first=new Date(y,m,1), offset=(first.getDay()+6)%7, days=new Date(y,m+1,0).getDate();
+ const c=$('calendar');c.innerHTML='';
+ ['月','火','水','木','金','土','日'].forEach(v=>{const e=document.createElement('div');e.className='dayname';e.textContent=v;c.append(e)});
+ for(let i=0;i<offset;i++){const e=document.createElement('div');c.append(e)}
+ for(let n=1;n<=days;n++){
+  const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(n).padStart(2,'0')}`;
+  const count=tasks.filter(t=>t.date===iso&&!t.done).length;
+  const b=document.createElement('button');b.className='day'+(iso===todayISO()?' today':'')+(iso===selected?' selected':'');
+  b.innerHTML=`${n}${count?`<span class="dot">●${count>1?count:''}</span>`:''}`;
+  b.onclick=()=>{selected=iso;$('taskDate').value=iso;render()};c.append(b);
+ }
+}
+function taskNode(t,withActions=true){
+ const d=document.createElement('div');d.className='task';const left=document.createElement('div');left.style.minWidth='0';
+ const title=document.createElement('div');title.className='tasktitle';title.textContent=t.name;
+ const meta=document.createElement('div');meta.className='sub';meta.textContent=`期限 ${fmt(t.date,t.time)}`;
+ left.append(title,meta);d.append(left);
+ if(withActions){const actions=document.createElement('div');actions.style.display='flex';actions.style.gap='5px';
+  const edit=document.createElement('button');edit.className='secondary smallbtn';edit.textContent='編集';edit.onclick=()=>startEdit(t.id);
+  const done=document.createElement('button');done.className='success smallbtn';done.textContent='完了';done.onclick=()=>markDone(t.id);
+  actions.append(edit,done);d.append(actions)}
+ return d;
+}
+function render(){
+ renderCalendar();$('taskDate').value=selected;$('listTitle').textContent=`${selected.replaceAll('-','/')} のタスク`;
+ const list=$('taskList');list.innerHTML='';const dayTasks=tasks.filter(t=>t.date===selected&&!t.done).sort((a,b)=>dueOf(a)-dueOf(b));
+ if(!dayTasks.length){const e=document.createElement('div');e.className='empty';e.textContent='この日の未完了タスクはありません';list.append(e)}else dayTasks.forEach(t=>list.append(taskNode(t)));
+ const p=$('pendingList');p.innerHTML='';const pending=tasks.filter(t=>!t.done).sort((a,b)=>dueOf(a)-dueOf(b));
+ if(!pending.length){const e=document.createElement('div');e.className='empty';e.textContent='未完了タスクはありません';p.append(e)}else pending.forEach(t=>p.append(taskNode(t)));
+}
+async function updateNotifyStatus(){
+ if(!('Notification' in window)){$('notifyStatus').textContent='このブラウザでは通知に対応していません。';return}
+ const p=Notification.permission;
+ $('notifyStatus').textContent=p==='granted'?'通知は許可されています。期限切れがある場合だけ通知します。':p==='denied'?'通知がブロックされています。Chromeのサイト設定から許可してください。':'まだ通知は許可されていません。上のボタンを押してください。';
+}
+async function notifyOverdue(){
+ const due=overdueTasks();if(!due.length)return;
+ if(Notification.permission!=='granted')return;
+ try{
+  if(!swReg)swReg=await navigator.serviceWorker.ready;
+  const t=due[0];
+  await swReg.showNotification('忘れないTodo：期限切れ', {
+   body:t.name, tag:'wasurenai-'+t.id, renotify:false,
+   data:{url:location.href}, icon:'./icon-192.png'
+  });
+ }catch(e){console.log('通知を表示できませんでした',e)}
+}
+$('enableNotify').onclick=async()=>{
+ if(!('Notification' in window)){alert('このブラウザは通知に対応していません');return}
+ try{const p=await Notification.requestPermission();await updateNotifyStatus();if(p==='granted')await notifyOverdue();else alert('通知が許可されませんでした。Chromeのサイト設定を確認してください。')}
+ catch(e){alert('通知の設定に失敗しました。')}
+};
+function markDone(id){const t=tasks.find(x=>x.id===id);if(t){t.done=true;t.doneAt=new Date().toISOString();saveData();render();if(popupCurrent&&popupCurrent.id===id){popupCurrent=null;$('overlay').style.display='none';showNext()}}}
+function startEdit(id){const t=tasks.find(x=>x.id===id);if(!t)return;editing=id;$('taskName').value=t.name;$('taskDate').value=t.date;$('taskTime').value=t.time;$('formTitle').textContent='タスクを編集';$('save').textContent='変更を保存';$('cancelEdit').style.display='block';window.scrollTo({top:0,behavior:'smooth'})}
+function resetForm(){editing=null;$('taskName').value='';$('taskDate').value=selected;$('taskTime').value='09:00';$('formTitle').textContent='タスクを追加';$('save').textContent='タスクを登録する';$('cancelEdit').style.display='none'}
+$('save').onclick=()=>{const name=$('taskName').value.trim(),date=$('taskDate').value,time=$('taskTime').value;if(!name||!date||!time){alert('タスク名・日付・時刻を入力してください');return}
+ if(editing){const t=tasks.find(x=>x.id===editing);if(t){t.name=name;t.date=date;t.time=time}}
+ else tasks.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name,date,time,done:false,createdAt:new Date().toISOString()});
+ selected=date;view=new Date(date+'T12:00:00');saveData();resetForm();render();checkDue(true)};
+$('cancelEdit').onclick=resetForm;$('taskDate').onchange=()=>{if($('taskDate').value){selected=$('taskDate').value;view=new Date(selected+'T12:00:00');render()}};
+$('prev').onclick=()=>{view.setMonth(view.getMonth()-1);renderCalendar()};$('next').onclick=()=>{view.setMonth(view.getMonth()+1);renderCalendar()};
+function showNext(){popupQueue=overdueTasks();if(!popupQueue.length){popupCurrent=null;$('overlay').style.display='none';return}
+ popupCurrent=popupQueue[0];$('popupName').textContent=popupCurrent.name;$('popupDue').textContent=`期限：${fmt(popupCurrent.date,popupCurrent.time)}`;$('popupTag').textContent='未完了・期限到来';$('overlay').style.display='flex'}
+$('popupDone').onclick=()=>{if(popupCurrent)markDone(popupCurrent.id)};
+$('popupClose').onclick=()=>{$('overlay').style.display='none';popupCurrent=null};
+function checkDue(){showNext();notifyOverdue()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkDue()});
+window.addEventListener('pageshow',()=>checkDue());
+(async()=>{if('serviceWorker' in navigator){try{swReg=await navigator.serviceWorker.register('./sw.js')}catch(e){console.log('Service Worker登録失敗',e)}}await updateNotifyStatus();render();resetForm();checkDue()})();
+</script>
+</body></html>
